@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+    <title>星辰之语 - 塔罗在线占卜</title>
+    <style>
+        :root {
+            --primary-glow: #8a2be2;
+            --gold: #d4af37;
+            --card-width: 160px;
+            --card-height: 280px;
+            --bg-dark: #090a0f;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #1b2735 0%, var(--bg-dark) 100%);
+            color: #e0d5f2;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- 背景层级控制 --- */
+        #particleCanvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: -2; /* 最底层：粒子 */
+            pointer-events: none;
+        }
+
+        #mystical-layer {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; /* 中间层：神秘元素 */
+            pointer-events: none;
+            overflow: hidden;
+            opacity: 0.4;
+        }
+
+        .container {
+            z-index: 1; /* 最上层：交互内容 */
+            width: 95%;
+            max-width: 900px;
+            text-align: center;
+            padding: 40px 0;
+            position: relative;
+        }
+
+        /* --- 神秘学背景元素 (SVG Data URIs) --- */
+        .mystic-element {
+            position: absolute;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+        }
+
+        /* 1. 占星轮盘 - 中心旋转 */
+        .astro-wheel {
+            width: 800px; height: 800px;
+            top: 50%; left: 50%;
+            margin-top: -400px; margin-left: -400px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cg fill='none' stroke='%238a2be2' stroke-width='2' opacity='0.5'%3E%3Ccircle cx='250' cy='250' r='240'/%3E%3Ccircle cx='250' cy='250' r='180'/%3E%3Cpath d='M250 10 L250 490 M10 250 L490 250 M80.3 80.3 L419.7 419.7 M80.3 419.7 L419.7 80.3' /%3E%3C/g%3E%3C/svg%3E");
+            animation: rotateSlow 120s linear infinite;
+        }
+
+        /* 2. 卡巴拉生命之树 - 左侧静止 */
+        .kabbalah-tree {
+            width: 400px; height: 600px;
+            top: 10%; left: -100px;
+            opacity: 0.3;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400'%3E%3Cg fill='%23d4af37' opacity='0.4'%3E%3Ccircle cx='100' cy='40' r='15'/%3E%3Ccircle cx='40' cy='100' r='15'/%3E%3Ccircle cx='160' cy='100' r='15'/%3E%3Ccircle cx='100' cy='160' r='15'/%3E%3Ccircle cx='40' cy='220' r='15'/%3E%3Ccircle cx='160' cy='220' r='15'/%3E%3Ccircle cx='100' cy='280' r='15'/%3E%3Ccircle cx='40' cy='340' r='15'/%3E%3Ccircle cx='160' cy='340' r='15'/%3E%3Ccircle cx='100' cy='380' r='15'/%3E%3Cpath stroke='%23d4af37' stroke-width='2' d='M100 55 L100 145 M100 175 L100 265 M100 295 L100 365 M55 100 L145 100 M55 220 L145 220 M55 340 L145 340' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        /* 3. 炼金术阵 - 右下角脉冲 */
+        .alchemy-circle {
+            width: 300px; height: 300px;
+            bottom: 5%; right: -50px;
+            opacity: 0.4;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cg fill='none' stroke='%2300e5ff' stroke-width='2'%3E%3Ccircle cx='150' cy='150' r='140'/%3E%3Cpolygon points='150,10 288,288 12,288' /%3E%3Cpolygon points='150,290 12,12 288,12' /%3E%3Ccircle cx='150' cy='150' r='60'/%3E%3C/g%3E%3C/svg%3E");
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        @keyframes rotateSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.4; }
+            50% { transform: scale(1.05); opacity: 0.6; }
+        }
+
+        /* --- 标题与输入框 --- */
+        h1 {
+            font-family: 'Ma Shan Zheng', 'Cinzel Decorative', cursive;
+            font-size: 3.5em;
+            text-shadow: 0 0 25px var(--primary-glow), 0 0 10px var(--gold);
+            letter-spacing: 5px;
+            margin-bottom: 20px;
+            background: linear-gradient(to bottom, var(--gold), #e0d5f2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #questionInput {
+            width: 80%;
+            max-width: 500px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--primary-glow);
+            border-radius: 25px;
+            color: white;
+            font-size: 1.1em;
+            margin: 20px 0;
+            outline: none;
+            transition: 0.3s;
+            backdrop-filter: blur(5px);
+        }
+
+        #questionInput:focus {
+            box-shadow: 0 0 20px var(--primary-glow);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* --- 卡牌系统 --- */
+        .card-display {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 60px 0;
+            perspective: 1500px;
+        }
+
+        .card-container {
+            width: var(--card-width);
+            height: var(--card-height);
+            position: relative;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+
+        /* 翻牌状态 */
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+        
+        /* 逆位状态：Y轴180度(翻面) + Z轴180度(倒置) */
+        .card.is-flipped.is-reversed {
+            transform: rotateY(180deg) rotateZ(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; 
+            border-radius: 15px;
+            border: 2px solid var(--gold);
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            background-color: #000;
+        }
+
+        .card-back {
+            background: #1a0a2e url('https://www.transparenttextures.com/patterns/stardust.png');
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .card-back::after {
+            content: "⟁";
+            font-size: 4em;
+            color: var(--gold);
+            opacity: 0.7;
+            filter: drop-shadow(0 0 15px var(--gold));
+        }
+
+        .card-front {
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .card-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* 修复：逆位牌面文字正向显示 */
+        .card-label {
+            position: absolute;
+            width: 100%;
+            bottom: 0;
+            background: linear-gradient(to top, rgba(0,0,0,1), rgba(0,0,0,0));
+            color: var(--gold);
+            padding: 15px 0 8px 0;
+            font-size: 1em;
+            font-weight: bold;
+            text-shadow: 0 2px 4px black;
+            transition: all 0.8s;
+            font-family: 'Ma Shan Zheng', sans-serif;
+        }
+
+        /* 逆位时：文字强制旋转180度回正，并调整位置 */
+        .card.is-reversed .card-label {
+            transform: rotate(180deg);
+            bottom: auto; 
+            top: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));
+            padding: 8px 0 15px 0;
+        }
+
+        /* --- 按钮与结果 --- */
+        button {
+            padding: 15px 60px;
+            font-size: 1.3em;
+            font-family: 'Ma Shan Zheng', sans-serif;
+            background: linear-gradient(135deg, #4b0082, var(--primary-glow));
+            color: var(--gold);
+            border: 2px solid var(--gold);
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.4);
+            transition: 0.3s;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 0 30px var(--primary-glow), inset 0 0 10px var(--gold);
+            background: linear-gradient(135deg, var(--primary-glow), #4b0082);
+        }
+
+        button:disabled {
+            background: #333;
+            border-color: #555;
+            color: #888;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .result-section {
+            margin-top: 50px;
+            text-align: left;
+            opacity: 0;
+            transition: opacity 1s ease-in;
+            display: none;
+        }
+        
+        .result-section.show {
+            display: block;
+            opacity: 1;
+        }
+
+        .info-box {
+            background: rgba(16, 20, 28, 0.85);
+            border: 1px solid var(--gold);
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 25px;
+            line-height: 1.8;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .info-box h3 {
+             font-family: 'Ma Shan Zheng', sans-serif;
+             font-size: 1.4em;
+        }
+
+        .ai-title {
+            color: #00e5ff;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 0;
+            text-shadow: 0 0 10px #00e5ff;
+        }
+        
+        .ai-title::before {
+            content: "۞"; 
+            font-size: 1.5em;
+        }
+
+        .ai-content {
+            font-style: italic;
+            color: #b0c4de;
+            border-left: 3px solid #00e5ff;
+            padding-left: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="particleCanvas"></canvas>
+<div id="mystical-layer">
+    <div class="mystic-element astro-wheel"></div>
+    <div class="mystic-element kabbalah-tree"></div>
+    <div class="mystic-element alchemy-circle"></div>
+</div>
+
+<div class="container">
+    <h1>星辰塔罗</h1>
+    <input type="text" id="questionInput" placeholder="在此诉说你灵魂的疑问...">
+    
+    <div class="card-display">
+        <div class="card-container">
+            <div class="card" id="card-0">
+                <div class="card-face card-back"></div>
+                <div class="card-face card-front" id="front-0"></div>
+            </div>
+        </div>
+        <div class="card-container">
+            <div class="card" id="card-1">
+                <div class="card-face card-back"></div>
+                <div class="card-face card-front" id="front-1"></div>
+            </div>
+        </div>
+        <div class="card-container">
+            <div class="card" id="card-2">
+                <div class="card-face card-back"></div>
+                <div class="card-face card-front" id="front-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <button id="drawBtn" onclick="startReading()">开启命运之门</button>
+
+    <div class="result-section" id="results">
+        <div class="info-box">
+            <h3 style="color: var(--gold); margin-top: 0;">✦ 牌阵启示</h3>
+            <div id="cardMeanings"></div>
+        </div>
+        <div class="info-box" style="border-color: #00e5ff">
+            <h3 class="ai-title">星辰综合低语</h3>
+            <div id="aiAnalysis" class="ai-content"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 塔罗数据
+    const tarotData = [
+        { name: "愚者", img: "https://upload.wikimedia.org/wikipedia/commons/9/90/RWS_Tarot_00_Fool.jpg", up: "新的开始、自由、纯真冒险", rev: "鲁莽、轻率、被愚弄" },
+        { name: "魔术师", img: "https://upload.wikimedia.org/wikipedia/commons/d/d7/RWS_Tarot_01_Magician.jpg", up: "创造力、意志、显化能力", rev: "欺骗、混乱、意志薄弱" },
+        { name: "女教皇", img: "https://upload.wikimedia.org/wikipedia/commons/8/88/RWS_Tarot_02_High_Priestess.jpg", up: "直觉、神秘、内在智慧", rev: "情绪不稳定、缺乏远见、秘密" },
+        { name: "皇后", img: "https://upload.wikimedia.org/wikipedia/commons/d/d2/RWS_Tarot_03_Empress.jpg", up: "丰收、母性、自然之力", rev: "浪费、依赖、创造力受阻" },
+        { name: "皇帝", img: "https://upload.wikimedia.org/wikipedia/commons/c/c3/RWS_Tarot_04_Emperor.jpg", up: "权威、稳固、秩序结构", rev: "暴政、固执、缺乏纪律" },
+        { name: "教皇", img: "https://upload.wikimedia.org/wikipedia/commons/8/8d/RWS_Tarot_05_Hierophant.jpg", up: "传统、援助、精神指引", rev: "各种束缚、反叛、错误建议" },
+        { name: "恋人", img: "https://upload.wikimedia.org/wikipedia/commons/f/f6/RWS_Tarot_06_Lovers.jpg", up: "选择、爱情、和谐结合", rev: "分离、冲突、错误的决定" },
+        { name: "战车", img: "https://upload.wikimedia.org/wikipedia/commons/7/70/RWS_Tarot_07_Chariot.jpg", up: "胜利、意志、自我掌控", rev: "失控、失败、挫折好斗" },
+        { name: "力量", img: "https://upload.wikimedia.org/wikipedia/commons/f/f5/RWS_Tarot_08_Strength.jpg", up: "勇气、信心、内在力量", rev: "恐惧、软弱、失去信心" },
+        { name: "隐士", img: "https://upload.wikimedia.org/wikipedia/commons/4/4d/RWS_Tarot_09_Hermit.jpg", up: "内省、审视、孤独引导", rev: "孤僻、拒绝沟通、迷失方向" },
+        { name: "命运之轮", img: "https://upload.wikimedia.org/wikipedia/commons/3/30/RWS_Tarot_10_Wheel_of_Fortune.jpg", up: "转折、好运、宿命变化", rev: "厄运、阻碍、无法掌控的变动" },
+        { name: "正义", img: "https://upload.wikimedia.org/wikipedia/commons/e/e0/RWS_Tarot_11_Justice.jpg", up: "公正、均衡、因果责任", rev: "偏见、不公、逃避责任" },
+        { name: "倒吊人", img: "https://upload.wikimedia.org/wikipedia/commons/2/2b/RWS_Tarot_12_Hanged_Man.jpg", up: "牺牲、等待、换位思考", rev: "无谓牺牲、挣扎、利己主义" },
+        { name: "死神", img: "https://upload.wikimedia.org/wikipedia/commons/d/d4/RWS_Tarot_13_Death.jpg", up: "结束、新生、彻底改变", rev: "停滞、恐惧改变、优柔寡断" },
+        { name: "节制", img: "https://upload.wikimedia.org/wikipedia/commons/f/f8/RWS_Tarot_14_Temperance.jpg", up: "平衡、沟通、融合疗愈", rev: "失衡、极端、缺乏耐心" },
+        { name: "恶魔", img: "https://upload.wikimedia.org/wikipedia/commons/5/5f/RWS_Tarot_15_Devil.jpg", up: "束缚、欲望、物质沉迷", rev: "解脱、觉醒、打破枷锁" },
+        { name: "高塔", img: "https://upload.wikimedia.org/wikipedia/commons/f/f3/RWS_Tarot_16_Tower.jpg", up: "毁灭、突变、意外灾难", rev: "受困、勉强维持、改变的阵痛" },
+        { name: "星星", img: "https://upload.wikimedia.org/wikipedia/commons/d/db/RWS_Tarot_17_Star.jpg", up: "希望、灵感、治愈宁静", rev: "失望、无助、失去信心" },
+        { name: "月亮", img: "https://upload.wikimedia.org/wikipedia/commons/7/7f/RWS_Tarot_18_Moon.jpg", up: "不安、幻觉、潜意识恐惧", rev: "真相大白、解除误会、静止" },
+        { name: "太阳", img: "https://upload.wikimedia.org/wikipedia/commons/1/17/RWS_Tarot_19_Sun.jpg", up: "成功、喜悦、活力清晰", rev: "阴云、消沉、暂时受挫" },
+        { name: "审判", img: "https://upload.wikimedia.org/wikipedia/commons/d/dd/RWS_Tarot_20_Judgement.jpg", up: "复活、觉醒、内心的号召", rev: "幻灭、拒绝改变、自我怀疑" },
+        { name: "世界", img: "https://upload.wikimedia.org/wikipedia/commons/f/ff/RWS_Tarot_21_World.jpg", up: "圆满、完成、达成成就", rev: "未完成、缺憾、拖延" }
+    ];
+
+    async function startReading() {
+        const qInput = document.getElementById('questionInput');
+        const q = qInput.value.trim();
+
+        // 1. 新增：检查是否输入问题
+        if (!q) {
+            alert("请先在心中默念并输入您的问题，星辰方能为您指引...");
+            qInput.focus();
+            return; // 终止后续代码执行
+        }
+
+        const btn = document.getElementById('drawBtn');
+        const resultsDiv = document.getElementById('results');
+        
+        // 重置界面
+        resultsDiv.classList.remove('show');
+        
+        // 重置所有卡牌翻转状态 (关键：先移除class，确保是盖上的)
+        document.querySelectorAll('.card').forEach(c => {
+            c.classList.remove('is-flipped', 'is-reversed');
+        });
+
+        btn.disabled = true;
+        btn.innerHTML = "🔮 正在感应星辰...";
+
+        // 2. 随机抽牌
+        const shuffled = [...tarotData].sort(() => 0.5 - Math.random());
+        const selected = shuffled.slice(0, 3).map(card => ({
+            ...card,
+            isReversed: Math.random() > 0.6 // 40% 概率逆位
+        }));
+
+        // 3. 预加载图片 (失败也继续)
+        try {
+            await preloadImages(selected);
+        } catch (e) {
+            console.log("图片加载异常，启用备用渲染模式");
+        }
+
+        // 4. 执行翻牌动画 (使用 Promise 确保 DOM 刷新后执行)
+        await new Promise(r => setTimeout(r, 100)); // 小缓冲，确保DOM重置完成
+
+        selected.forEach((card, i) => {
+            const cardEl = document.getElementById(`card-${i}`);
+            
+            // 阶梯式触发翻转
+            setTimeout(() => {
+                if(card.isReversed) cardEl.classList.add('is-reversed');
+                cardEl.classList.add('is-flipped');
+            }, i * 500 + 200);
+        });
+
+        // 5. 显示结果
+        setTimeout(() => {
+            displayResults(selected, q);
+            btn.disabled = false;
+            btn.innerHTML = "再次解读";
+        }, 2200);
+    }
+
+    // 图片预加载函数
+    function preloadImages(cards) {
+        const promises = cards.map((card, index) => {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    renderCard(index, card, true);
+                    resolve();
+                };
+                img.onerror = () => {
+                    renderCard(index, card, false);
+                    resolve();
+                };
+                img.src = card.img;
+            });
+        });
+        return Promise.all(promises);
+    }
+
+    // 渲染卡牌内容
+    function renderCard(index, card, isSuccess) {
+        const front = document.getElementById(`front-${index}`);
+        if (isSuccess) {
+            front.innerHTML = `
+                <img src="${card.img}" class="card-image" alt="${card.name}">
+                <div class="card-label">${card.name}${card.isReversed ? '(逆位)' : '(正位)'}</div>
+            `;
+        } else {
+            // 图片加载失败的备用显示
+            front.innerHTML = `
+                <div style="width:100%;height:100%;background:#222;display:flex;flex-direction:column;justify-content:center;align-items:center;">
+                    <div style="font-size:3em;opacity:0.5;">🔮</div>
+                    <div class="card-label">${card.name}${card.isReversed ? '(逆位)' : '(正位)'}</div>
+                </div>
+            `;
+        }
+    }
+
+    function displayResults(selected, question) {
+        const resultsDiv = document.getElementById('results');
+        const meanings = document.getElementById('cardMeanings');
+        const aiBox = document.getElementById('aiAnalysis');
+        
+        const posNames = ["【过去 / 根源】", "【现在 / 处境】", "【未来 / 指引】"];
+        let html = "";
+        
+        selected.forEach((c, i) => {
+            const desc = c.isReversed ? c.rev : c.up;
+            const color = c.isReversed ? "#ff6b6b" : "#d4af37";
+            html += `<p><strong style="color:${varColor(i)}; font-family:'Ma Shan Zheng'">${posNames[i]}</strong> <span style="color:${color}; font-weight:bold; font-size:1.1em">${c.name}${c.isReversed ? '(逆位)' : ''}</span><br><span style="opacity:0.9; font-size:0.95em">启示：${desc}</span></p>`;
+        });
+        meanings.innerHTML = html;
+
+        aiBox.innerHTML = "✨ 星辰正在编织命运的语言...";
+        resultsDiv.classList.add('show');
+        resultsDiv.scrollIntoView({ behavior: 'smooth' });
+
+        setTimeout(() => {
+            aiBox.innerHTML = generateSynthesizedText(selected, question);
+        }, 1500);
+    }
+
+    function varColor(i) {
+        return i === 0 ? '#a8a8a8' : i === 1 ? '#d4af37' : '#00e5ff';
+    }
+
+    function generateSynthesizedText(cards, q) {
+        const c1 = cards[0], c2 = cards[1], c3 = cards[2];
+        
+        let narrative = `针对您心中的疑问：“${q}”，星盘展现出${c2.isReversed ? '复杂而深邃' : '充满灵性'}的能量流动。<br><br>`;
+        
+        narrative += `一切的根源始于<b>${c1.name}</b>，这表明${c1.isReversed ? '过去的某种能量受阻，或许你还在回避旧有的课题' : '你拥有一个坚实的基础，过去的经验正在支撑着你'}。<br><br>`;
+        
+        narrative += `当下，<b>${c2.name}</b>${c2.isReversed ? '处于逆位，暗示着当前的局面存在幻象或阻碍，需要内省而非冒进' : '的正位力量显现，这是一个关键的时刻，请相信你的直觉与行动力'}。<br><br>`;
+        
+        narrative += `未来的星轨指向了<b>${c3.name}</b>。${c3.isReversed ? '这提醒你要小心即将到来的变数，宇宙在提示你做好心理准备，放下执念。' : '这预示着一个积极的转化，只要保持当下的信念，结果将是令人欣喜的。'} <br><br>`;
+        
+        narrative += `<b>۞ 命运低语：</b>星辰只提供指引，真正的魔法掌握在你手中的选择里。请以${c3.up.split('、')[0]}的心态去拥抱未知。`;
+
+        return narrative;
+    }
+
+    // --- 粒子背景动画 ---
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let w, h, particles = [];
+
+    function initCanvas() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+        constructor() {
+            this.x = Math.random() * w;
+            this.y = Math.random() * h;
+            this.size = Math.random() * 2.5;
+            this.speedX = Math.random() * 0.4 - 0.2;
+            this.speedY = Math.random() * 0.4 - 0.2;
+            this.opacity = Math.random() * 0.5 + 0.2;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            if (this.x > w) this.x = 0; else if (this.x < 0) this.x = w;
+            if (this.y > h) this.y = 0; else if (this.y < 0) this.y = h;
+        }
+        draw() {
+            ctx.fillStyle = `rgba(138, 43, 226, ${this.opacity})`;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, w, h);
+        particles.forEach(p => { p.update(); p.draw(); });
+        requestAnimationFrame(animate);
+    }
+
+    window.onresize = initCanvas;
+    initCanvas();
+    for(let i=0; i<90; i++) particles.push(new Particle());
+    animate();
+
+</script>
+
+</body>
+</html>
